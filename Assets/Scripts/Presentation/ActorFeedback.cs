@@ -10,6 +10,8 @@ public sealed class ActorFeedback : MonoBehaviour
     private Color baseColor;
     private Vector3 baseScale;
     private float flashUntil, barUntil, shownPulse;
+    private int shownBarHealth = -1;
+    private bool barShown = true;
     private void Awake()
     {
         enemy = GetComponent<EnemyHealth>();
@@ -83,7 +85,15 @@ public sealed class ActorFeedback : MonoBehaviour
         if (bar == null)
             return;
         bool show = enemy != null && enemy.CurrentHealth > 0 && Time.time < barUntil;
-        bar.enabled = barBackground.enabled = show;
-        bar.transform.localScale = new Vector3(.9f * enemy.CurrentHealth / Mathf.Max(1, enemy.maxHealth), .065f, 1);
+        if (show != barShown)
+        {
+            barShown = show;
+            bar.enabled = barBackground.enabled = show;
+        }
+        if (show && enemy.CurrentHealth != shownBarHealth)
+        {
+            shownBarHealth = enemy.CurrentHealth;
+            bar.transform.localScale = new Vector3(.9f * shownBarHealth / Mathf.Max(1, enemy.maxHealth), .065f, 1);
+        }
     }
 }

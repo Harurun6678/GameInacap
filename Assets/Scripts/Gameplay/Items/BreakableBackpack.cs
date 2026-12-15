@@ -24,6 +24,7 @@ public sealed class BreakableBackpack : MonoBehaviour
     private SpriteRenderer drawing;
     private BoxCollider2D area;
     private Vector2 areaSize;
+    private float shownAreaWidth = -1f;
     private Vector3 baseScale, basePosition, shadowScale;
     private Color baseColor;
     private Transform shadow;
@@ -114,7 +115,13 @@ public sealed class BreakableBackpack : MonoBehaviour
         Vector3 squash = time < squashUntil ? new Vector3(1.12f, .86f, 1f) : Vector3.one;
         transform.localScale = new Vector3(baseScale.x * width * squash.x, baseScale.y * squash.y, baseScale.z);
         // El área de golpe no se adelgaza con el giro: se compensa el ancho del collider.
-        if (area != null) area.size = new Vector2(areaSize.x / width, areaSize.y);
+        // Cambiar el tamaño de un collider reconstruye su forma física: se hace solo en pasos de 5%.
+        float stepped = Mathf.Max(.05f, Mathf.Round(width * 20f) / 20f);
+        if (area != null && stepped != shownAreaWidth)
+        {
+            shownAreaWidth = stepped;
+            area.size = new Vector2(areaSize.x / stepped, areaSize.y);
+        }
 
         if (shadow != null)
         {

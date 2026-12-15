@@ -34,12 +34,17 @@ public class CombatHUD : MonoBehaviour
 
     private void Update()
     {
-        if (playerHealth == null || playerController == null)
+        if ((playerHealth == null || playerController == null) && Time.unscaledTime >= nextSearch)
+        {
+            nextSearch = Time.unscaledTime + 1f; // FindObjectOfType recorre toda la escena
             FindPlayerReferences();
+        }
         UpdateHealth();
         UpdateWeaponSlots();
         UpdatePowerup();
     }
+
+    private float nextSearch;
 
     private void FindPlayerReferences()
     {

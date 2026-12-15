@@ -83,7 +83,7 @@ public class DistrictRuntime : MonoBehaviour
             obj.AddComponent<InverseMover>().Configure(spec, origin, player, spec.Motion == InverseMotion.None ? still : moving);
         }
         Vector2 chest = origin + new Vector2(layout.ChestX, layout.ChestTop + BackpackHeight / 2f);
-        Sprite glowMask = Resources.Load<Sprite>("KenneyUI/Lights/Glow");
+        Sprite glowMask = LoadSprite("KenneyUI/Lights/Glow");
         GameObject glow = null;
         if (glowMask != null)
         {
@@ -498,7 +498,7 @@ public class DistrictRuntime : MonoBehaviour
         }
         if (room.Purpose == RoomPurpose.Refuge)
         {
-            GameObject fountain = Art("Puesto_Curacion", root, Resources.Load<Sprite>("DemoArt/fountain"), new Vector2(room.WorldX + 17, room.WorldY + 1.85f), 8);
+            GameObject fountain = Art("Puesto_Curacion", root, LoadSprite("DemoArt/fountain"), new Vector2(room.WorldX + 17, room.WorldY + 1.85f), 8);
             Fit(fountain, 1.7f);
             state.Drink = HealingDrink.Attach(fountain);
         }
@@ -512,7 +512,7 @@ public class DistrictRuntime : MonoBehaviour
             Vector2 door = new Vector2(room.WorldX + ExitDoorX, room.WorldY + 2.2f);
             Box("Salida_Estado", root, door, new Vector2(1.6f, 2.4f), KenneyTheme.Mint, 4);
             Box("Salida_Puerta", root, door, new Vector2(1.2f, 2.1f), new Color(.04f, .05f, .1f), 5);
-            GameObject fountain = Art("Fuente_ZonaSegura", root, Resources.Load<Sprite>("DemoArt/fountain"),
+            GameObject fountain = Art("Fuente_ZonaSegura", root, LoadSprite("DemoArt/fountain"),
                 new Vector2(room.WorldX + FountainX, room.WorldY + 1.85f), 8);
             Fit(fountain, 1.7f);
             state.Drink = HealingDrink.Attach(fountain);
@@ -539,10 +539,9 @@ public class DistrictRuntime : MonoBehaviour
             Box("Travesano_" + i, root, origin + new Vector2(x, 9.5f), new Vector2(2.5f, .1f), wall, -49);
             Box("Columna_" + i, root, origin + new Vector2(x + 1.9f, 7.8f), new Vector2(.16f, 12.4f), new Color(.06f, .085f, .13f), -48);
         }
-        int[] details = { 49, 50, 53, 54, 57, 58 };
         for (int i = 0; i < 3; i++)
         {
-            Sprite tile = Resources.Load<Sprite>("UrbanArt/1 Tiles/Tile_" + details[(room.Variant + i) % details.Length].ToString("00"));
+            Sprite tile = LoadSprite(DetailTiles[(room.Variant + i) % DetailTiles.Length]);
             if (tile == null)
                 continue;
             GameObject panel = Art("Panel_Servicio_" + i, root, tile, origin + new Vector2(4 + i * 7, 5.3f), -43);
@@ -554,7 +553,7 @@ public class DistrictRuntime : MonoBehaviour
             Vector2 position = origin + new Vector2(i == 0 ? 4 : 20, 12.5f);
             Box("Lampara_Carcasa_" + i, root, position, new Vector2(3, .3f), new Color(.025f, .03f, .045f), -41);
             Box("Lampara_Tubo_" + i, root, position, new Vector2(2.6f, .07f), light, -40);
-            Sprite mask = Resources.Load<Sprite>("KenneyUI/Lights/Glow");
+            Sprite mask = LoadSprite("KenneyUI/Lights/Glow");
             if (mask != null)
             {
                 GameObject glow = Art("Luz_Difusa_" + i, root, mask, position - new Vector2(0, .8f), -39);
@@ -609,7 +608,7 @@ public class DistrictRuntime : MonoBehaviour
 
     private void CreateEnemy(DistrictRoom room, float localX, Transform parent)
     {
-        GameObject obj = Art("Guardia", parent, Resources.Load<Sprite>("DemoArt/dummy"), new Vector2(room.WorldX + localX, room.WorldY + 1.8f), 12);
+        GameObject obj = Art("Guardia", parent, LoadSprite("DemoArt/dummy"), new Vector2(room.WorldX + localX, room.WorldY + 1.8f), 12);
         Fit(obj, 1.55f);
         // El dibujo tiene escala propia; la fisica mantiene el tamano del personaje.
         GameObject actor = new GameObject(obj.name);
@@ -783,6 +782,23 @@ public class DistrictRuntime : MonoBehaviour
         materials.Add(sprite.texture, material);
         return material;
     }
+    // Las salas piden los mismos sprites decenas de veces al construirse: se cargan una sola vez.
+    private static readonly string[] DetailTiles =
+    {
+        "UrbanArt/1 Tiles/Tile_49", "UrbanArt/1 Tiles/Tile_50", "UrbanArt/1 Tiles/Tile_53",
+        "UrbanArt/1 Tiles/Tile_54", "UrbanArt/1 Tiles/Tile_57", "UrbanArt/1 Tiles/Tile_58"
+    };
+    private readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
+    private Sprite LoadSprite(string path)
+    {
+        if (!spriteCache.TryGetValue(path, out Sprite sprite))
+        {
+            sprite = Resources.Load<Sprite>(path);
+            spriteCache[path] = sprite;
+        }
+        return sprite;
+    }
+
     private GameObject Art(string name, Transform parent, Sprite sprite, Vector2 position, int order)
     {
         GameObject obj = new GameObject(name);

@@ -219,13 +219,14 @@ public sealed class GameMenuView : MonoBehaviour
     private void DrawSettings()
     {
         Begin(ScreenPage.Settings, "CONFIGURACIÓN", "Los cambios se conservan al pulsar Aplicar.");
-        SliderRow("Volumen general", 160, draft.master, v => { draft.master = v; AudioListener.volume = v; });
-        SliderRow("Sonidos de interfaz", 101, draft.interfaceVolume, v => draft.interfaceVolume = v);
-        SliderRow("Opacidad del HUD", 42, draft.hudOpacity, v => draft.hudOpacity = v, .5f);
-        SettingButton("Pantalla completa", -23, () => draft.fullscreen ? "Activada" : "Desactivada", () => draft.fullscreen = !draft.fullscreen);
-        SettingButton("Sincronización vertical", -80, () => draft.vsync ? "Activada" : "Desactivada", () => draft.vsync = !draft.vsync);
-        SettingButton("Minimapa", -137, () => draft.minimap ? "Visible" : "Oculto", () => draft.minimap = !draft.minimap);
-        SettingButton("Resolución de ventana", -194, () => draft.width + " × " + draft.height, () =>
+        SliderRow("Volumen general", 178, draft.master, v => { draft.master = v; AudioListener.volume = v; });
+        SliderRow("Música", 126, draft.music, v => { draft.music = v; MusicPlayer.PreviewVolume(v); });
+        SliderRow("Sonidos de interfaz", 74, draft.interfaceVolume, v => draft.interfaceVolume = v);
+        SliderRow("Opacidad del HUD", 22, draft.hudOpacity, v => draft.hudOpacity = v, .5f);
+        SettingButton("Pantalla completa", -36, () => draft.fullscreen ? "Activada" : "Desactivada", () => draft.fullscreen = !draft.fullscreen);
+        SettingButton("Sincronización vertical", -88, () => draft.vsync ? "Activada" : "Desactivada", () => draft.vsync = !draft.vsync);
+        SettingButton("Minimapa", -140, () => draft.minimap ? "Visible" : "Oculto", () => draft.minimap = !draft.minimap);
+        SettingButton("Resolución de ventana", -192, () => draft.width + " × " + draft.height, () =>
         {
             if (draft.width < 1280)
             {
@@ -249,7 +250,7 @@ public sealed class GameMenuView : MonoBehaviour
             }
         });
         Focus(K.Button(content, "Cancelar", "return", -430, -274, 260, 48, Back));
-        K.Button(content, "Aplicar", "checkmark", 429, -274, 260, 48, () => { GameSettings.Apply(draft); KenneyUISound.Play("Confirm"); ReturnRoot(); }, true);
+        K.Button(content, "Aplicar", "checkmark", 429, -274, 260, 48, () => { GameSettings.Apply(draft); MusicPlayer.EndPreview(); KenneyUISound.Play("Confirm"); ReturnRoot(); }, true);
         K.Button(content, "Controles", "gamepad", 0, -274, 260, 48, () => ShowControls());
         K.Label(content, "Nota_Pantalla", Application.isEditor ? "Pantalla: los cambios se ven en el juego compilado." : "Pantalla completa: resolución nativa del monitor.", 0, -234, 900, 25, 13, K.Muted, TextAnchor.MiddleCenter);
     }
@@ -516,7 +517,10 @@ public sealed class GameMenuView : MonoBehaviour
             return;
         }
         if (page == ScreenPage.Settings)
+        {
             AudioListener.volume = GameSettings.Current.master;
+            MusicPlayer.EndPreview();
+        }
         if (page == ScreenPage.Pause || page == ScreenPage.Dialogue)
         {
             if (!demo.Health.IsDead)
