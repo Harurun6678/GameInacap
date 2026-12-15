@@ -59,6 +59,7 @@ public sealed class NeonSpiteGame : MonoBehaviour
     private void Start()
     {
         GameSettings.Load();
+        if (GetComponent<MusicPlayer>() == null) gameObject.AddComponent<MusicPlayer>();
         arsenal.Initialize();
         health.RestartSceneOnDeath = false;
         health.Died += OnPlayerDied;

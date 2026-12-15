@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using NeonSpite.Generation;
@@ -12,6 +13,7 @@ public sealed class DistrictMapUI : MonoBehaviour
     private Text title;
     private CanvasGroup opacity;
     private int revision = -1, current = -1;
+    private readonly Dictionary<int, Image> outlines = new Dictionary<int, Image>();
     public void Initialize(DistrictRuntime runtime, NeonSpiteGame owner)
     {
         district = runtime;
@@ -36,9 +38,16 @@ public sealed class DistrictMapUI : MonoBehaviour
         if (district == null || demo == null)
             return;
         bool visible = !demo.IsModalOpen && !demo.InMainMenu && GameSettings.Current.minimap;
-        panel.gameObject.SetActive(visible);
-        opacity.alpha = GameSettings.Current.hudOpacity;
-        if (visible && (revision != district.Revision || current != district.CurrentRoomId))
+        if (panel.gameObject.activeSelf != visible)
+            panel.gameObject.SetActive(visible);
+        float alpha = GameSettings.Current.hudOpacity;
+        if (opacity.alpha != alpha)
+            opacity.alpha = alpha;
+        if (!visible)
+            return;
+        if (revision != district.Revision)
+            Redraw();
+        else if (current != district.CurrentRoomId && !MoveMarker())
             Redraw();
     }
     private void Redraw()
@@ -46,11 +55,37 @@ public sealed class DistrictMapUI : MonoBehaviour
         revision = district.Revision;
         current = district.CurrentRoomId;
         title.text = "DISTRITO " + district.Plan.District.ToString("00") + "   /   " + district.VisitedCount + " DE " + district.Plan.Rooms.Count;
-        Draw(drawing, district, 280, 130, false);
+        Draw(drawing, district, 280, 130, false, outlines);
     }
-    public static void Draw(RectTransform parent, DistrictRuntime runtime, float width, float height, bool detailed)
+    // Cambio de sala sin nada nuevo que mostrar: recolorea la sala anterior y la actual y mueve el marcador.
+    private bool MoveMarker()
+    {
+        int next = district.CurrentRoomId;
+        if (!outlines.TryGetValue(next, out Image target) || target == null)
+            return false;
+        if (outlines.TryGetValue(current, out Image previous) && previous != null)
+        {
+            previous.color = Accent(district, district.Plan.Rooms[current], false);
+            Transform oldMarker = previous.transform.parent.Find("Tu_Posicion");
+            if (oldMarker != null)
+                Destroy(oldMarker.gameObject);
+        }
+        target.color = K.Rose;
+        RectTransform node = (RectTransform)target.transform.parent;
+        Vector2 size = node.sizeDelta;
+        K.Image(node, "Tu_Posicion", 0, -size.y * .5f + 3, Mathf.Max(5, size.x * .4f), 3, K.Rose);
+        current = next;
+        return true;
+    }
+    private static Color Accent(DistrictRuntime runtime, DistrictRoom room, bool active)
+    {
+        bool visited = runtime.IsVisited(room.Id);
+        return active ? K.Rose : !visited ? K.Line : runtime.IsInverted(room.Id) ? InverseColor : (room.Purpose == RoomPurpose.Refuge || room.Purpose == RoomPurpose.Exit) ? K.Mint : room.Purpose == RoomPurpose.Treasure ? K.Gold : K.Muted;
+    }
+    public static void Draw(RectTransform parent, DistrictRuntime runtime, float width, float height, bool detailed, Dictionary<int, Image> nodes = null)
     {
         K.Clear(parent);
+        nodes?.Clear();
         if (runtime == null)
         {
             K.Image(parent, "Zona", 0, 35, 60, 60, K.Muted, "Icons/locked").preserveAspect = true;
@@ -89,8 +124,9 @@ public sealed class DistrictMapUI : MonoBehaviour
             Vector2 p = Point(room, step, minX, maxX, minY, maxY);
             float w = step * .73f, h = step * .63f;
             bool inverted = runtime.IsInverted(room.Id);
-            Color accent = active ? K.Rose : !visited ? K.Line : inverted ? InverseColor : (room.Purpose == RoomPurpose.Refuge || room.Purpose == RoomPurpose.Exit) ? K.Mint : room.Purpose == RoomPurpose.Treasure ? K.Gold : K.Muted;
-            RectTransform node = K.Panel(parent, "Sala_" + room.Id, p.x, p.y, w, h, accent);
+            RectTransform node = K.Panel(parent, "Sala_" + room.Id, p.x, p.y, w, h, Accent(runtime, room, active));
+            if (nodes != null)
+                nodes[room.Id] = node.GetChild(0).GetComponent<Image>(); // el marco que lleva el color
             // Símbolos del Minimap Pack: refugio, peligro y salida.
             // Salas inversas: estrella mientras su mochila siga sin romper.
             string icon = !visited ? "Icons/question" : inverted ? (runtime.IsInverseLooted(room.Id) ? "Icons/checkmark" : "Icons/star") : room.Purpose == RoomPurpose.Refuge || room.Purpose == RoomPurpose.Entrance ? "Map/tile_0019" : room.Purpose == RoomPurpose.Exit ? "Map/tile_0023" : room.Purpose == RoomPurpose.Treasure ? (runtime.IsLooted(room.Id) ? "Icons/checkmark" : "Icons/star") : runtime.IsCleared(room.Id) ? "Icons/checkmark" : "Map/tile_0018";

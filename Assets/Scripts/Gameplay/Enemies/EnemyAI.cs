@@ -32,6 +32,10 @@ public class EnemyAI : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => active.Clear();
     private int groundMask = 1 << 8;
+    // La línea de visión cambia despacio: se consulta cada 0,1 s y se reutiliza entre medio.
+    private const float SightInterval = .1f;
+    private float nextSightCheck;
+    private bool lastSight;
 
     public void ConfigureTerritory(Rect bounds)
     {
@@ -54,6 +58,7 @@ public class EnemyAI : MonoBehaviour
     {
         WindingUp = false;
         reactAfter = Time.time + .3f;
+        nextSightCheck = 0f; // al activarse mira de inmediato
         active.Add(this);
     }
     private void OnDisable()
@@ -78,6 +83,17 @@ public class EnemyAI : MonoBehaviour
         return false;
     }
 
+    private bool HasLineOfSight(Vector2 from, Vector2 to)
+    {
+        if (Time.time >= nextSightCheck)
+        {
+            // Pequeño desfase al azar para que los enemigos no consulten todos en el mismo paso.
+            nextSightCheck = Time.time + SightInterval * Random.Range(.85f, 1.15f);
+            lastSight = Physics2D.Linecast(from, to, groundMask).collider == null;
+        }
+        return lastSight;
+    }
+
     private void Start()
     {
         GameObject target = GameObject.FindGameObjectWithTag("Player");
@@ -98,12 +114,13 @@ public class EnemyAI : MonoBehaviour
             body.linearVelocity = new Vector2(0, body.linearVelocity.y);
             return;
         }
-        float dx = player.position.x - transform.position.x;
-        float distance = Vector2.Distance(transform.position, player.position);
+        Vector2 me = body.position, target = player.position;
+        float dx = target.x - me.x;
+        float distance = Vector2.Distance(me, target);
         float horizontalSpeed = 0f;
         // La línea de visión solo importa dentro del rango de ataque o detección; fuera de él se evita el Linecast.
         bool inRange = distance <= Mathf.Max(attackRange, detectionRange);
-        bool canSee = inRange && (!useTerritory || Physics2D.Linecast(transform.position, player.position, groundMask).collider == null);
+        bool canSee = inRange && (!useTerritory || HasLineOfSight(me, target));
         if (WindingUp)
         {
             body.linearVelocity = new Vector2(0, body.linearVelocity.y);
@@ -133,9 +150,9 @@ public class EnemyAI : MonoBehaviour
         if (useTerritory && horizontalSpeed != 0)
         {
             float direction = Mathf.Sign(horizontalSpeed);
-            Vector2 ahead = (Vector2)transform.position + new Vector2(direction * .65f, -.5f);
+            Vector2 ahead = me + new Vector2(direction * .65f, -.5f);
             RaycastHit2D support = Physics2D.Raycast(ahead, Vector2.down, .65f, groundMask);
-            if (support.collider == null || !territory.Contains((Vector2)transform.position + new Vector2(direction * .8f, 0)))
+            if (support.collider == null || !territory.Contains(me + new Vector2(direction * .8f, 0)))
                 horizontalSpeed = 0;
         }
         // Conserva la gravedad y detiene la persecucion fuera de rango.

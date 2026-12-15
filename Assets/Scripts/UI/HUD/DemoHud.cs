@@ -25,6 +25,8 @@ internal sealed class DemoHud
     private int shownInverseSeconds = int.MinValue;
     private readonly Image[] weaponIcons = new Image[2], weaponFrames = new Image[2];
     private float shownHealth = 1, trailHealth = 1;
+    private float drawnFill = -1, drawnTrail = -1;
+    private string shownInteraction, shownToast;
 
     public DemoHud(RectTransform root, NeonSpiteGame demo)
     {
@@ -118,7 +120,9 @@ internal sealed class DemoHud
             trailHealth = target;
         if (!visible)
             return;
-        hudOpacity.alpha = GameSettings.Current.hudOpacity;
+        float alpha = GameSettings.Current.hudOpacity;
+        if (hudOpacity.alpha != alpha)
+            hudOpacity.alpha = alpha;
         RefreshInverseTimer();
         bool controlsChanged = lastControlsRevision != GameControls.Revision;
         if (controlsChanged || refreshOnShow)
@@ -130,8 +134,18 @@ internal sealed class DemoHud
             slotKeys[0].text = GameControls.PrimaryLabel(GameAction.Weapon1);
             slotKeys[1].text = GameControls.PrimaryLabel(GameAction.Weapon2);
         }
-        hpFill.rectTransform.sizeDelta = new Vector2(292 * shownHealth, 12);
-        hpTrail.rectTransform.sizeDelta = new Vector2(292 * trailHealth, 12);
+        // La barra solo se redimensiona cuando se mueve al menos una décima de píxel.
+        float fillWidth = 292 * shownHealth, trailWidth = 292 * trailHealth;
+        if (Mathf.Abs(fillWidth - drawnFill) > .1f)
+        {
+            drawnFill = fillWidth;
+            hpFill.rectTransform.sizeDelta = new Vector2(fillWidth, 12);
+        }
+        if (Mathf.Abs(trailWidth - drawnTrail) > .1f)
+        {
+            drawnTrail = trailWidth;
+            hpTrail.rectTransform.sizeDelta = new Vector2(trailWidth, 12);
+        }
         hpFill.color = target <= .3f ? new Color(1, .24f, .28f) : K.Rose;
         if (lastHealth != demo.Health.currentHealth || lastMaxHealth != demo.Health.maxHealth)
         {
@@ -174,8 +188,19 @@ internal sealed class DemoHud
                 : demo.CurrentRoom == RoomKind.Rest ? "REFUGIO  /  SALA DEL CLUB" : "MAIN ROOM";
             objective.text = demo.CurrentMission();
         }
-        interaction.text = demo.CurrentInteractLabel();
-        toast.text = demo.Toast;
+        // Los textos de interacción vienen de una caché: si es la misma cadena, no se reasigna.
+        string label = demo.CurrentInteractLabel();
+        if (!ReferenceEquals(label, shownInteraction))
+        {
+            shownInteraction = label;
+            interaction.text = label;
+        }
+        string message = demo.Toast;
+        if (!ReferenceEquals(message, shownToast))
+        {
+            shownToast = message;
+            toast.text = message;
+        }
         int activeSlot = demo.Player.ActiveWeaponSlot;
         for (int i = 0; i < 2; i++)
         {

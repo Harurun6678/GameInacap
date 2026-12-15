@@ -19,6 +19,8 @@ public sealed class InverseMover : MonoBehaviour
     private Color[] baseColors;
     private float crumbleSeconds, standing, back;
     private bool gone;
+    private float shownRatio = -1f;
+    private bool shownBlink;
 
     // Velocidad actual: el jugador la suma a la suya mientras está encima.
     public Vector2 Velocity { get; private set; }
@@ -81,6 +83,10 @@ public sealed class InverseMover : MonoBehaviour
         float ratio = crumbleSeconds > 0f ? standing / crumbleSeconds : 0f;
         // Se enrojece mientras aguanta y parpadea al final: aviso para saltar.
         bool blink = ratio > .55f && Mathf.Repeat(Time.time, .12f) < .06f;
+        if (ratio == shownRatio && blink == shownBlink)
+            return; // mismo aspecto que el frame anterior
+        shownRatio = ratio;
+        shownBlink = blink;
         for (int i = 0; i < renderers.Length; i++)
         {
             if (renderers[i] == null) continue;
@@ -92,6 +98,7 @@ public sealed class InverseMover : MonoBehaviour
 
     private void Collapse()
     {
+        shownRatio = -1f;
         gone = true; standing = 0f; back = Time.time + RespawnSeconds;
         solid.enabled = false;
         for (int i = 0; i < renderers.Length; i++)
@@ -101,6 +108,7 @@ public sealed class InverseMover : MonoBehaviour
     private void Restore()
     {
         gone = false; standing = 0f;
+        shownRatio = 0f; shownBlink = false; // queda con el color base
         if (solid != null) solid.enabled = true;
         if (renderers == null) return;
         for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null) renderers[i].color = baseColors[i];
